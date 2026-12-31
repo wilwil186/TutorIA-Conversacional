@@ -13,5 +13,5 @@ async def list_scenarios() -> list[Scenario]:
 
 
 @router.post("/chat", response_model=TutorTurn)
-async def chat(request: ChatRequest) -> TutorTurn:
+def chat(request: ChatRequest) -> TutorTurn:
     return generate_turn(request)

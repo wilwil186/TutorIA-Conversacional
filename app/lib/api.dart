@@ -54,7 +54,7 @@ class TutorApi {
             headers: {'Content-Type': 'application/json'},
             body: body,
           )
-          .timeout(const Duration(seconds: 60));
+          .timeout(const Duration(minutes: 5));
       if (res.statusCode == 200) {
         return TutorTurn.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
       }
@@ -100,7 +100,7 @@ class TutorApi {
             headers: {'Content-Type': 'application/json'},
             body: body,
           )
-          .timeout(const Duration(seconds: 90));
+          .timeout(const Duration(minutes: 5));
       if (res.statusCode == 200) {
         return GrammarLesson.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
       }

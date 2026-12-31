@@ -12,5 +12,5 @@ async def grammar_topics(level: CEFRLevel = "A2") -> list[GrammarTopic]:
 
 
 @router.post("/grammar/lesson", response_model=GrammarLesson)
-async def grammar_lesson(request: GrammarLessonRequest) -> GrammarLesson:
+def grammar_lesson(request: GrammarLessonRequest) -> GrammarLesson:
     return generate_lesson(request)
