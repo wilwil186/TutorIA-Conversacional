@@ -1,0 +1,17 @@
+name: Prueba en un teléfono
+description: Cuéntanos cómo funciona la app en tu equipo
+labels: [rendimiento]
+body:
+  - type: input
+    attributes:
+      label: Modelo, RAM y versión de Android
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Segundos hasta que el tutor empieza a hablar
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Qué funcionó y qué no

@@ -1,0 +1,20 @@
+name: Error
+description: Algo falla o no funciona como esperabas
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: Qué pasó y qué esperabas
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Pasos para repetirlo
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Equipo
+      description: Modelo de teléfono, RAM y versión de Android, o sistema de escritorio
+    validations:
+      required: true

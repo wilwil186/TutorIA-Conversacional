@@ -1,0 +1,19 @@
+name: Corrección equivocada del tutor
+description: El tutor corrigió mal, no vio un error o explicó una regla falsa
+labels: [correcciones]
+body:
+  - type: input
+    attributes:
+      label: Frase que dijiste
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Qué respondió el tutor
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Qué debería haber respondido
+    validations:
+      required: true
