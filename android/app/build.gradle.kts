@@ -4,8 +4,6 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val abis = providers.gradleProperty("abis").getOrElse("arm64-v8a").split(",")
-
 android {
     namespace = "com.tutoria.app"
     compileSdk = 37
@@ -15,10 +13,9 @@ android {
         applicationId = "com.tutoria.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += abis }
     }
 
     buildTypes {
@@ -36,7 +33,6 @@ android {
     buildFeatures { compose = true }
 
     packaging {
-        jniLibs { useLegacyPackaging = true }
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     }
 }
@@ -51,8 +47,6 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
-    implementation(libs.litertlm)
-    implementation("com.k2fsa:sherpa-onnx-static-link-onnxruntime:${libs.versions.sherpa.get()}@aar")
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.test.ext)

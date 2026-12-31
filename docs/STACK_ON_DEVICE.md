@@ -1,5 +1,7 @@
 # Stack on-device para Android
 
+> **Histórico.** Describe la versión 0.1.0, que funcionaba sin internet. Desde la 0.2.0 la app usa un modelo en línea; ver [ARQUITECTURA.md](ARQUITECTURA.md).
+
 Versiones consultadas el 31 de diciembre de 2026. Decisiones **aprobadas**: Gemma 4 E2B, LiteRT-LM y app nativa en `android/`. El diseño está en [ARQUITECTURA.md](ARQUITECTURA.md).
 
 **Alcance de las mediciones.** Lo marcado *medido* se probó en un PC (Intel i5-13420H, 4 hilos, solo CPU) con los mismos modelos que irían en Android. Sirve para comparar calidad y memoria. No predice la velocidad en un celular: eso falta medirlo en un teléfono real.

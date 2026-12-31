@@ -60,7 +60,7 @@ private fun Aplicacion(modelo: TutorViewModel = viewModel()) {
     Scaffold(snackbarHost = { SnackbarHost(avisos) }) { margenes ->
         val modifier = Modifier.padding(margenes)
         when (estado.pantalla) {
-            Pantalla.ONBOARDING -> PantallaOnboarding(estado, modelo, modelo::empezar, modifier)
+            Pantalla.ONBOARDING -> PantallaOnboarding(estado, modelo, modifier)
             Pantalla.CONVERSACION -> PantallaConversacion(
                 estado,
                 modelo,

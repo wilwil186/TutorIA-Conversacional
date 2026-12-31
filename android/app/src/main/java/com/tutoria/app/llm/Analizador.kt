@@ -3,30 +3,25 @@ package com.tutoria.app.llm
 import com.tutoria.app.dominio.Categoria
 import com.tutoria.app.dominio.CierreSesion
 import com.tutoria.app.dominio.Correccion
-import com.tutoria.app.dominio.Intercambio
 
 object Analizador {
     private const val MAXIMO_RECUERDO = 200
+    private val ETIQUETAS = listOf("FIX:", "TYPE:", "WHY:")
     private val espacios = Regex("\\s+")
     private val formato = Regex("[*_#`]+")
     private val simbolos = Regex("[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{FE0F}]")
     private val separadores = Regex("[^\\p{L}\\p{N}']+")
-    private val finDeFrase = Regex("(?<=[.!?])\\s+")
-    private val anotaciones = Regex("\\[[^]]*]|\\([^)]*\\)")
 
     fun limpiar(texto: String): String =
         texto.replace(formato, "").replace(simbolos, "").replace(espacios, " ").trim()
 
-    fun limpiarTranscripcion(texto: String): String =
-        texto.replace(anotaciones, " ").replace(espacios, " ").trim()
-
     fun palabras(texto: String): List<String> =
         texto.lowercase().replace('’', '\'').split(separadores).filter { it.isNotEmpty() }
 
-    fun frasesCompletas(texto: String): Pair<List<String>, String> {
-        val partes = texto.split(finDeFrase)
-        return partes.dropLast(1).filter { it.isNotBlank() } to partes.last()
-    }
+    fun respuesta(salida: String): String? =
+        (campo(salida, "REPLY") ?: salida.lines().takeWhile { linea -> ETIQUETAS.none { linea.trim().startsWith(it) } }
+            .joinToString(" "))
+            .let(::limpiar).takeIf { it.isNotEmpty() }
 
     fun correccion(original: String, respuesta: String): Correccion? {
         val corregido = campo(respuesta, "FIX") ?: return null
@@ -42,7 +37,7 @@ object Analizador {
     fun esCreible(original: String, corregido: String): Boolean {
         val antes = palabras(original)
         val despues = palabras(corregido)
-        if (antes.isEmpty() || despues.isEmpty()) return false
+        if (antes.isEmpty() || despues.isEmpty() || despues == listOf("ok")) return false
         if (antes.joinToString("") == despues.joinToString("")) return false
         if (despues.size > antes.size * 2 + 3 || despues.size * 2 + 3 < antes.size) return false
         return antes.size < 3 || antes.any { it in despues }
@@ -59,10 +54,6 @@ object Analizador {
             .take(3)
         return CierreSesion(resumen, recuerdos)
     }
-
-    fun resumenDeterminista(intercambios: List<Intercambio>, maximo: Int = 500): String =
-        intercambios.joinToString(" ") { "Student: ${it.alumno.take(80)}. Partner: ${it.tutor.take(80)}" }
-            .takeLast(maximo)
 
     private fun campo(respuesta: String, nombre: String): String? =
         respuesta.lines().map { it.replace("*", "").trim() }

@@ -8,21 +8,15 @@ import com.tutoria.app.dominio.Categoria
 import com.tutoria.app.dominio.Correccion
 import com.tutoria.app.dominio.Escenario
 import com.tutoria.app.dominio.Idioma
-import com.tutoria.app.dominio.Intercambio
 import com.tutoria.app.dominio.Nivel
 import com.tutoria.app.llm.Analizador
 import com.tutoria.app.memoria.Preferencias
-import com.tutoria.app.modelos.EstadoModelos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 enum class Pantalla { ONBOARDING, CONVERSACION, RESUMEN }
 
@@ -47,24 +41,20 @@ data class Resumen(
 data class EstadoUi(
     val pantalla: Pantalla = Pantalla.ONBOARDING,
     val preferencias: Preferencias = Preferencias(Idioma.INGLES, Nivel.A2, Escenario.CHARLA),
-    val modelosListos: Boolean = false,
-    val descarga: EstadoModelos? = null,
-    val datosMoviles: Boolean = false,
     val fase: Fase = Fase.CARGANDO,
     val mensajes: List<Mensaje> = emptyList(),
     val volumen: Float = 0f,
+    val esperando: Boolean = false,
     val resumen: Resumen = Resumen(),
     val aviso: String? = null
 )
 
 class TutorViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
     private val app = aplicacion as TutorApp
-    private val _estado = MutableStateFlow(EstadoUi(modelosListos = app.modelos.completos()))
+    private val _estado = MutableStateFlow(EstadoUi())
     val estado = _estado.asStateFlow()
 
     private var tarea: Job? = null
-    private var correcciones: Job? = null
-    private var trabajoDescarga: Job? = null
     private var sesionId: Long? = null
     private var siguienteId = 0
 
@@ -72,34 +62,16 @@ class TutorViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
         viewModelScope.launch {
             app.memoria.preferencias()?.let { guardadas -> _estado.update { it.copy(preferencias = guardadas) } }
         }
-        if (!estado.value.modelosListos && app.modelos.enCurso()) descargar()
+        viewModelScope.launch {
+            app.cliente.esperando.collect { espera -> _estado.update { it.copy(esperando = espera) } }
+        }
     }
 
     fun elegir(preferencias: Preferencias) = _estado.update { it.copy(preferencias = preferencias) }
 
-    fun permitirDatos(permitir: Boolean) = _estado.update { it.copy(datosMoviles = permitir) }
-
     fun avisoVisto() = _estado.update { it.copy(aviso = null) }
 
     fun avisar(texto: String) = _estado.update { it.copy(aviso = texto) }
-
-    fun descargar() {
-        if (trabajoDescarga?.isActive == true) return
-        trabajoDescarga = viewModelScope.launch {
-            protegido {
-                app.modelos.preparar(estado.value.datosMoviles).collect { avance ->
-                    _estado.update { it.copy(descarga = avance, modelosListos = avance == EstadoModelos.Listos) }
-                }
-            }
-            _estado.update { it.copy(descarga = null) }
-        }
-    }
-
-    fun cancelarDescarga() {
-        trabajoDescarga?.cancel()
-        app.modelos.cancelar()
-        _estado.update { it.copy(descarga = null) }
-    }
 
     fun olvidar() {
         viewModelScope.launch {
@@ -108,15 +80,20 @@ class TutorViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
         }
     }
 
-    fun empezar() {
-        val preferencias = estado.value.preferencias
+    fun empezar(escenario: Escenario) {
+        val preferencias = estado.value.preferencias.copy(escenario = escenario)
         _estado.update {
-            it.copy(pantalla = Pantalla.CONVERSACION, fase = Fase.CARGANDO, mensajes = emptyList(), resumen = Resumen())
+            it.copy(
+                pantalla = Pantalla.CONVERSACION,
+                preferencias = preferencias,
+                fase = Fase.CARGANDO,
+                mensajes = emptyList(),
+                resumen = Resumen()
+            )
         }
         reemplazar {
             try {
                 app.memoria.guardar(preferencias)
-                app.oido.cargar(preferencias.idioma)
                 val conVoz = app.voz.cargar(preferencias.idioma)
                 app.tutor.empezar(preferencias, app.memoria.recuerdos())
                 sesionId = app.memoria.abrirSesion(preferencias)
@@ -162,7 +139,6 @@ class TutorViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
         val turnos = app.tutor.intercambios.size
         _estado.update { it.copy(pantalla = Pantalla.RESUMEN, resumen = Resumen(turnos = turnos)) }
         reemplazar {
-            correcciones?.join()
             val idioma = estado.value.preferencias.idioma
             _estado.update {
                 it.copy(
@@ -184,11 +160,13 @@ class TutorViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
 
     private fun escuchar() = reemplazar {
         fase(Fase.ESCUCHANDO)
-        val muestras = app.oido.escuchar(estado.value.preferencias.nivel.silencioFinal) { volumen ->
-            _estado.update { it.copy(volumen = volumen) }
-        }
-        fase(Fase.TRANSCRIBIENDO)
-        val texto = muestras?.let { app.oido.transcribir(it) }.orEmpty()
+        val preferencias = estado.value.preferencias
+        val texto = app.oido.escuchar(
+            preferencias.idioma,
+            preferencias.nivel,
+            { volumen -> _estado.update { it.copy(volumen = volumen) } },
+            { fase(Fase.TRANSCRIBIENDO) }
+        )
         if (Analizador.palabras(texto).isEmpty()) {
             avisar("No te escuché bien. Inténtalo otra vez.")
             fase(Fase.LISTO)
@@ -200,66 +178,29 @@ class TutorViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
     private suspend fun atender(texto: String) {
         val sesion = sesionId ?: return
         val idAlumno = agregar(texto, esAlumno = true)
-        fase(Fase.PENSANDO)
         val idTutor = agregar("", esAlumno = false)
-        var completa = ""
-        var registrado = false
-        try {
-            coroutineScope {
-                val frases = Channel<String>(Channel.UNLIMITED)
-                launch {
-                    for (frase in frases) {
-                        fase(Fase.HABLANDO)
-                        decir(frase)
-                    }
-                }
-                var pendiente = ""
-                app.tutor.responder(texto).collect { trozo ->
-                    completa += trozo
-                    actualizar(idTutor) { it.copy(texto = Analizador.limpiar(completa)) }
-                    val (listas, resto) = Analizador.frasesCompletas(pendiente + trozo)
-                    listas.forEach { frases.send(it) }
-                    pendiente = resto
-                }
-                if (pendiente.isNotBlank()) frases.send(pendiente)
-                frases.close()
-                val intercambio = Intercambio(texto, Analizador.limpiar(completa))
-                app.memoria.guardarIntercambio(sesion, intercambio)
-                registrado = true
-                app.tutor.registrar(intercambio)
-                corregir(sesion, idAlumno, texto)
-            }
-            fase(Fase.LISTO)
-        } finally {
-            if (!registrado) {
-                val parcial = Analizador.limpiar(completa)
-                if (parcial.isNotEmpty()) {
-                    val intercambio = Intercambio(texto, parcial)
-                    app.tutor.registrarInterrumpido(intercambio)
-                    withContext(NonCancellable) { app.memoria.guardarIntercambio(sesion, intercambio) }
-                    corregir(sesion, idAlumno, texto)
-                }
-                _estado.update { actual ->
-                    actual.copy(mensajes = actual.mensajes.filterNot { it.id == idTutor && it.texto.isEmpty() })
-                }
-            }
+        fase(Fase.PENSANDO)
+        val turno = try {
+            app.tutor.responder(texto)
+        } catch (e: Exception) {
+            _estado.update { actual -> actual.copy(mensajes = actual.mensajes.filterNot { it.id == idTutor }) }
+            throw e
         }
+        actualizar(idTutor) { it.copy(texto = turno.respuesta) }
+        actualizar(idAlumno) { it.copy(correccion = turno.correccion, revisado = true) }
+        app.memoria.guardarIntercambio(sesion, app.tutor.intercambios.last())
+        turno.correccion?.let { app.memoria.guardarCorreccion(sesion, it) }
+        fase(Fase.HABLANDO)
+        decir(turno.respuesta)
+        fase(Fase.LISTO)
     }
 
-    private fun corregir(sesion: Long, idAlumno: Int, texto: String) {
-        val anterior = correcciones
-        correcciones = viewModelScope.launch {
-            anterior?.join()
-            val correccion = try {
-                app.tutor.corregir(texto)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                avisar("No pude revisar una frase.")
-                return@launch
-            }
-            if (correccion != null) app.memoria.guardarCorreccion(sesion, correccion)
-            actualizar(idAlumno) { it.copy(correccion = correccion, revisado = true) }
+    fun repetir(texto: String) {
+        if (estado.value.fase !in listOf(Fase.LISTO, Fase.HABLANDO)) return
+        reemplazar {
+            fase(Fase.HABLANDO)
+            decir(texto)
+            fase(Fase.LISTO)
         }
     }
 

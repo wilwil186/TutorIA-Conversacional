@@ -7,32 +7,39 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
+private val Azul = Color(0xFF007AFF)
+private val Tinta = Color(0xFF333333)
+
 private val Claro = lightColorScheme(
-    primary = Color(0xFF1F6F5C),
+    primary = Azul,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFCDEBE1),
-    onPrimaryContainer = Color(0xFF06382C),
-    secondaryContainer = Color(0xFFE3ECE8),
-    onSecondaryContainer = Color(0xFF1C2B26),
-    tertiaryContainer = Color(0xFFFFE9C7),
-    onTertiaryContainer = Color(0xFF4A3000),
-    background = Color(0xFFF8FAF9),
-    surface = Color(0xFFF8FAF9),
-    surfaceContainer = Color(0xFFEDF2F0)
+    secondaryContainer = Color(0xFFF4F4F5),
+    onSecondaryContainer = Tinta,
+    background = Color.White,
+    onBackground = Tinta,
+    surface = Color.White,
+    onSurface = Tinta,
+    onSurfaceVariant = Color(0xFF71717A),
+    outline = Color(0xFFD4D4D8),
+    outlineVariant = Color(0xFFE4E4E7),
+    tertiary = Color(0xFF2E7D32),
+    error = Color(0xFFDC2626)
 )
 
 private val Oscuro = darkColorScheme(
-    primary = Color(0xFF86D5BD),
-    onPrimary = Color(0xFF00382B),
-    primaryContainer = Color(0xFF145544),
-    onPrimaryContainer = Color(0xFFCDEBE1),
-    secondaryContainer = Color(0xFF2A3633),
-    onSecondaryContainer = Color(0xFFDDE7E3),
-    tertiaryContainer = Color(0xFF4F3A12),
-    onTertiaryContainer = Color(0xFFFFE3B5),
-    background = Color(0xFF101514),
-    surface = Color(0xFF101514),
-    surfaceContainer = Color(0xFF1B2220)
+    primary = Azul,
+    onPrimary = Color.White,
+    secondaryContainer = Color(0xFF27272A),
+    onSecondaryContainer = Color(0xFFE4E4E7),
+    background = Color(0xFF111113),
+    onBackground = Color(0xFFE4E4E7),
+    surface = Color(0xFF111113),
+    onSurface = Color(0xFFE4E4E7),
+    onSurfaceVariant = Color(0xFFA1A1AA),
+    outline = Color(0xFF3F3F46),
+    outlineVariant = Color(0xFF3F3F46),
+    tertiary = Color(0xFF81C784),
+    error = Color(0xFFDC2626)
 )
 
 @Composable

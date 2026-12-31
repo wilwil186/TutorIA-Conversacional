@@ -24,6 +24,7 @@ class AnalizadorTest {
     fun ignoraRespuestasSinError() {
         assertNull(Analizador.correccion("i like tea", "OK"))
         assertNull(Analizador.correccion("i like tea", ""))
+        assertNull(Analizador.correccion("i agree", "FIX: OK"))
     }
 
     @Test
@@ -50,10 +51,21 @@ class AnalizadorTest {
     }
 
     @Test
-    fun separaFrasesDuranteElStreaming() {
-        val (listas, resto) = Analizador.frasesCompletas("Hello! How are you? I am")
-        assertEquals(listOf("Hello!", "How are you?"), listas)
-        assertEquals("I am", resto)
+    fun separaLaRespuestaDeLaCorreccion() {
+        val salida = "REPLY: Nice! Do you like it?\nFIX: I went to the park\nTYPE: tense\nWHY: «Go» es irregular."
+        assertEquals("Nice! Do you like it?", Analizador.respuesta(salida))
+        assertEquals("I went to the park", Analizador.correccion("i goed to the park", salida)!!.corregido)
+    }
+
+    @Test
+    fun aceptaRespuestasSinEtiqueta() {
+        assertEquals("Good idea!", Analizador.respuesta("Good idea!\nFIX: OK"))
+        assertNull(Analizador.respuesta("FIX: OK"))
+    }
+
+    @Test
+    fun noCorrigeCuandoDevuelveLaMismaFrase() {
+        assertNull(Analizador.correccion("i like tea", "REPLY: Me too!\nFIX: I like tea.\nTYPE: OK\nWHY: Está bien."))
     }
 
     @Test
@@ -66,6 +78,5 @@ class AnalizadorTest {
     @Test
     fun limpiaEmojisYFormato() {
         assertEquals("Great job!", Analizador.limpiar("**Great** job! 🎉"))
-        assertEquals("hello", Analizador.limpiarTranscripcion("[BLANK_AUDIO] (music) hello"))
     }
 }
