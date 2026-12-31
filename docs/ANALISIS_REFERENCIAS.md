@@ -32,7 +32,7 @@ Verificación y lectura hechas el 31 de diciembre de 2026. Los repos están clon
 
 **Solo inspirarse, no copiar código ni prompts:**
 
-- **freelingo (AGPL-3.0).** Contamina: copiar su código o sus prompts obligaría a publicar la app completa bajo AGPL.
+- **freelingo (AGPL-3.0).** Este proyecto ahora también es AGPL-3.0, así que reutilizar su código es compatible si se conservan sus avisos de copyright. Hasta hoy no se copió nada.
 - **companion y tandem-buddy (CC BY-NC 4.0).** Prohíben el uso comercial.
 - **parlo y speakai (sin licencia).** Sin licencia, todos los derechos son del autor. Las ideas se pueden implementar desde cero; el texto y el código no se copian.
 

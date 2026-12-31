@@ -98,6 +98,7 @@ cd android                                    # needs local.properties with sdk.
 ```
 
 ## Conventions
+- Project licence is **AGPL-3.0-or-later**. Only reuse third-party code that is compatible (MIT, BSD, Apache-2.0, GPL-3.0, AGPL-3.0), keep its notices, and list it in `android/CREDITOS.md` or the README. Unlicensed repos: ideas only.
 - Logging is `loguru` in the backend.
 - Config via `os.getenv` + `backend/.env` (see `.env.example`); `python-dotenv` loads it.
 - When changing a contract, keep these in sync: `backend/app/schemas/`, `app/lib/models.dart`, and the prompt (`backend/app/providers/base.py` for chat, `backend/app/grammar.py` for lessons). Adding a provider = one file in `backend/app/providers/`, its `_PROVIDERS` entry, + a `Provider` enum entry in both `schemas/chat.py` and `app/lib/models.dart`.

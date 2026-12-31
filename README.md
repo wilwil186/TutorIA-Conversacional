@@ -148,3 +148,15 @@ make app-web       # compila la versión web (opcional)
 
 > El proyecto partió de una adaptación del tutor **Conversationally** (UC Berkeley) y fue
 > reescrito como tutor de inglés multi-proveedor.
+
+## 🤝 Contribuir
+
+Toda ayuda sirve: código, pruebas en teléfonos reales, escenarios nuevos o reportes de correcciones equivocadas. Empieza por [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## ⚖️ Licencia
+
+Copyright (C) 2026 Wilson Eduardo Jerez Hernández y quienes contribuyen.
+
+El código está bajo **GNU AGPL, versión 3 o posterior** ([LICENSE](LICENSE)). Puedes usarlo, modificarlo y venderlo. Si distribuyes una versión modificada, o la ofreces a usuarios por la red, debes entregarles su código fuente bajo la misma licencia.
+
+Las librerías y los modelos conservan sus propias licencias, listadas en [android/CREDITOS.md](android/CREDITOS.md). La voz Supertonic 3 se descarga aparte y usa OpenRAIL, que restringe algunos usos: no es una licencia open source en sentido estricto.

@@ -57,7 +57,7 @@ Riesgo revisado: que el reconocedor arregle los errores del alumno y no quede na
 | Piper | 63 MB por voz | Una voz por idioma | Muy rápido. El proyecto activo es **GPL-3.0** y sherpa-onnx 2.x exige aportar un fonetizador aparte |
 | Kokoro int8 | 189 MB | Sí | Buena voz. En pruebas publicadas va más lento que el tiempo real en Android |
 
-**Licencias:** sherpa-onnx (Apache-2.0) eliminó espeak-ng, que es GPL, en la serie 2.x. Hay que usar 2.0 o superior. OpenRAIL permite uso comercial con restricciones de uso que deben trasladarse a los usuarios.
+**Licencias:** sherpa-onnx (Apache-2.0) eliminó espeak-ng, que es GPL, en la serie 2.x. Hay que usar 2.0 o superior. Como el proyecto es AGPL-3.0, Piper (GPL-3.0) ya es compatible y queda como candidato. OpenRAIL permite uso comercial con restricciones de uso que deben trasladarse a los usuarios.
 
 La velocidad de Supertonic 3 es el punto débil: en gama media podría no llegar a tiempo real. Por eso la voz del sistema queda como alternativa.
 
