@@ -1,6 +1,6 @@
 # Stack on-device para Android
 
-Versiones consultadas el 31 de diciembre de 2026. Las decisiones de LLM y framework están **pendientes de aprobación**.
+Versiones consultadas el 31 de diciembre de 2026. Decisiones **aprobadas**: Gemma 4 E2B, LiteRT-LM y app nativa en `android/`. El diseño está en [ARQUITECTURA.md](ARQUITECTURA.md).
 
 **Alcance de las mediciones.** Lo marcado *medido* se probó en un PC (Intel i5-13420H, 4 hilos, solo CPU) con los mismos modelos que irían en Android. Sirve para comparar calidad y memoria. No predice la velocidad en un celular: eso falta medirlo en un teléfono real.
 
@@ -81,7 +81,7 @@ En el MVP el micrófono se cierra mientras habla el tutor y se toca la pantalla 
 - **Errores:** se cuentan por categoría con código. De ahí salen el resumen de la sesión y el plan de estudio.
 - **Recuerdos:** hechos cortos, como "trabaja en un hotel". Máximo 150 guardados y 10 en el prompt.
 - **Historial:** se envían los 4 últimos intercambios completos. Lo anterior va como resumen.
-- **Resumen:** al cerrar la sesión, el LLM escribe 3 frases a partir de los turnos. Si falla o el modelo es chico, se usa un recorte determinista.
+- **Resumen:** al cerrar la sesión, el LLM escribe 2 frases y hasta 3 recuerdos a partir de los turnos. Si falla, la sesión se guarda sin resumen.
 
 El modelo nunca decide las estadísticas: solo redacta.
 
@@ -96,7 +96,7 @@ El modelo nunca decide las estadísticas: solo redacta.
 | Menos de 6 GB o arranque fallido | Modo ligero con Qwen3 0.6B: correcciones filtradas y explicaciones escritas de antemano, porque las del modelo son falsas |
 | Voz más lenta que el tiempo real | Voz del sistema |
 
-La app debe medir la velocidad en el primer arranque y elegir sola el modo.
+El MVP implementa la primera y la última fila. Los modos para 6 GB o menos quedan pendientes.
 
 ## Fuentes
 

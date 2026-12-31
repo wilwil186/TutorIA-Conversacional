@@ -11,6 +11,18 @@ Es una **app de escritorio para Linux/Debian**. La IA puede ser:
 
 La app nunca trae claves incrustadas: o usas Ollama (gratis) o pones tu key en la pantalla de Ajustes.
 
+## 📱 App para Android (sin internet)
+
+En [`android/`](android/) hay otra versión: un tutor **por voz** que corre **entero en el teléfono**, para practicar inglés o español.
+
+1. Copia [`apk/TutorIA-0.1.0-arm64.apk`](apk/TutorIA-0.1.0-arm64.apk) al teléfono e instálalo. Android pedirá permitir apps de origen desconocido.
+2. Al abrirla, toca **Descargar tutor**: son 2,8 GB, una sola vez.
+3. Elige idioma, nivel y situación, y habla.
+
+Necesita Android 10 o superior, un teléfono arm64, 4 GB libres y, como objetivo, 8 GB de RAM. Detalles en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+
+El resto de esta guía es sobre la app de escritorio.
+
 ---
 
 ## 🧩 Cómo funciona
