@@ -1,0 +1,30 @@
+name: Publicar
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          grep -q "^version: ${GITHUB_REF_NAME#v}\b" app/pubspec.yaml
+      - run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+      - run: git clone --depth 1 -b 3.44.2 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+      - run: FLUTTER="$RUNNER_TEMP/flutter/bin/flutter" empaquetado/deb.sh
+      - run: sudo apt-get install -y ./dist/*.deb && tutoria --help
+      - run: |
+          cp apk/*.apk dist/
+          (cd dist && sha256sum * > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" dist/* --title "TutorIA ${GITHUB_REF_NAME#v}" --notes-file empaquetado/notas.md
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -39,12 +39,10 @@ Flutter app (app/) ──HTTP──> FastAPI (backend/) ──> provider: ollama
 - `schemas/` — `TutorTurn` and `GrammarLesson` are **both the API response and the schema sent to the model**, so each field needs a JSON-schema-expressible type and a clear `description` (the model reads them). New schemas must be re-exported from `schemas/__init__.py`.
 - `scenarios.py` — static scenario catalog. The app sends a scenario's `expected_topic` (not its `title` or `id`) as `scenario`.
 
-Known issue: the pinned `openai==1.54.0` breaks with the installed `httpx` 0.28 (`Client.__init__() got an unexpected keyword argument 'proxies'`), so the OpenAI provider fails until `openai` is bumped to ≥ 1.55.3 or `httpx` is pinned below 0.28.
-
 ### App (`app/`, Flutter)
 - `lib/config.dart` — `Config.baseUrl`, persisted via `shared_preferences`; defaults to `http://localhost:8000`, editable in Settings.
 - `lib/models.dart` — mirrors the backend JSON (chat, scenario and grammar types) plus the `Provider` enum and `LlmConfig`.
-- `lib/api.dart` — HTTP client for all endpoints; client timeouts are 60 s for chat and 90 s for lessons, which slow local models can hit.
+- `lib/api.dart` — HTTP client for all endpoints; LLM calls time out after 5 minutes because a 7B model on CPU can take over a minute.
 - `lib/screens/` — `level_screen` (onboarding, only when no level is saved) → `home_screen` → either `scenarios_screen` → `chat_screen`, or `grammar_topics_screen` → `grammar_lesson_screen`; plus `settings_screen` (provider + per-provider model/key, backend URL, level). `lib/widgets/feedback_card.dart` renders corrections (strikethrough → fix) and the tip.
 - `lib/tts.dart` — text-to-speech facade using a conditional import: `tts_io.dart` shells out to `spd-say` (speech-dispatcher, Linux only, silent no-op if missing), `tts_noop.dart` keeps the web build compiling. Never import `dart:io` outside `tts_io.dart`.
 - `lib/storage.dart` — persists level + provider config (model/key stored per-provider); `getLlmConfig()` builds the `llm` sent with each LLM request.
@@ -64,10 +62,11 @@ make app-init       # (re)generate linux/web scaffolding + flutter pub get
 make dev-app        # flutter run -d linux
 make app-linux      # -> app/build/linux/x64/release/bundle/tutoria  (needs clang cmake ninja-build libgtk-3-dev)
 make app-web        # -> app/build/web/
+make deb            # -> dist/tutoria_<version>_amd64.deb (app + web + frozen backend)
 cd app && flutter analyze   # lint (flutter_lints)
 ```
 
-The desktop product has **no automated tests** in either half, no backend linter config, and no CI. `make build`/`run`/`stop`/`clean` wrap Docker Compose for the backend only (`clean` also removes images and volumes); the container reaches the host's Ollama via `host.docker.internal`.
+The desktop product has **no automated tests** in either half, no backend linter config; CI (`.github/workflows/ci.yml`) only checks that it imports and passes `flutter analyze`. `make build`/`run`/`stop`/`clean` wrap Docker Compose for the backend only (`clean` also removes images and volumes); the container reaches the host's Ollama via `host.docker.internal`.
 
 
 ### Manual end-to-end check
@@ -79,6 +78,10 @@ curl -X POST localhost:8000/api/chat -H 'Content-Type: application/json' \
 # Or Claude/OpenAI by swapping llm: {"provider":"anthropic","api_key":"sk-..."}.
 # Expect JSON with reply, a correction (goed -> went), and a grammar_tip.
 ```
+
+## Debian package (`empaquetado/`)
+
+`empaquetado/deb.sh` bundles the Flutter Linux build, the Flutter web build and the backend frozen with PyInstaller into `/opt/tutoria`. `backend/escritorio.py` is the entry point behind `/usr/bin/tutoria`: it starts the API on `127.0.0.1:8765` and opens the desktop app, or the browser with `--web`. `TUTORIA_WEB_DIR` makes the backend serve the web build at `/` and turns CORS off. The clients get that URL at compile time through `--dart-define=TUTORIA_BACKEND`. GLib is capped at 2.72 in `app/linux/CMakeLists.txt` so the binary runs on Debian 12. Pushing a `v*` tag builds the package and publishes a GitHub Release (`.github/workflows/release.yml`); the tag must match `version` in `app/pubspec.yaml`.
 
 ## Android app (`android/`)
 

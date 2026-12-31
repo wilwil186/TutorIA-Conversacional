@@ -25,6 +25,28 @@ El resto de esta guía es sobre la app de escritorio.
 
 ---
 
+## 💻 Instalar en Debian o abrir en el navegador
+
+1. Descarga `tutoria_1.0.0_amd64.deb` desde [Releases](https://github.com/wilwil186/TutorIA-Conversacional/releases/latest) e instálalo:
+   ```bash
+   sudo apt install ./tutoria_1.0.0_amd64.deb
+   ```
+2. Para usarlo gratis, instala [Ollama](https://ollama.com) y descarga el modelo (4,7 GB):
+   ```bash
+   ollama pull qwen2.5:7b
+   ```
+   También puedes poner tu clave de Claude u OpenAI en **Ajustes**.
+3. Abre **TutorIA** desde el menú, o úsala en el navegador:
+   ```bash
+   tutoria --web
+   ```
+
+Funciona en Debian 12 o superior y Ubuntu 22.04 o superior, de 64 bits. No hay que instalar Python ni Flutter. La versión del navegador corre en tu equipo, en `http://127.0.0.1:8765`; no es un sitio público. Sin tarjeta gráfica, cada respuesta con Ollama puede tardar un minuto o más.
+
+Para desinstalar: `sudo apt remove tutoria`. Las opciones avanzadas de `backend/.env.example` se pueden poner en `~/.config/tutoria/env`.
+
+Las secciones siguientes son para trabajar con el código.
+
 ## 🧩 Cómo funciona
 
 ```

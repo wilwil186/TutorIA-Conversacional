@@ -43,7 +43,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: git clone --depth 1 -b stable https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+      - run: git clone --depth 1 -b 3.44.2 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
       - run: |
           "$RUNNER_TEMP/flutter/bin/flutter" pub get
           "$RUNNER_TEMP/flutter/bin/flutter" analyze
