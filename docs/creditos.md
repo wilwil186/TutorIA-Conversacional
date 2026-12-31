@@ -60,11 +60,11 @@ Esta versión desktop ha sido adaptada por la comunidad para permitir ejecución
 ## 📄 Licencias
 
 ### Código Original
-- **Conversationally** - Licencia MIT del equipo original
+- **Conversationally** - Licencia GPL-3.0 del equipo original
 - **Repositorio**: [team-langbot/conversationally](https://github.com/team-langbot/conversationally)
 
 ### Adaptación Desktop
-- **Código nuevo** - Licencia MIT
+- **Código nuevo** - AGPL-3.0 o posterior, compatible con la GPL-3.0 del original (ver [LICENSE](../LICENSE))
 - **Models y datasets** - Licencias individuales de cada proyecto
 
 ### Terceros

@@ -159,4 +159,6 @@ Copyright (C) 2026 Wilson Eduardo Jerez Hernández y quienes contribuyen.
 
 El código está bajo **GNU AGPL, versión 3 o posterior** ([LICENSE](LICENSE)). Puedes usarlo, modificarlo y venderlo. Si distribuyes una versión modificada, o la ofreces a usuarios por la red, debes entregarles su código fuente bajo la misma licencia.
 
+El proyecto partió de [Conversationally](https://github.com/team-langbot/conversationally), con licencia GPL-3.0, compatible con la AGPL-3.0. Créditos en [docs/creditos.md](docs/creditos.md).
+
 Las librerías y los modelos conservan sus propias licencias, listadas en [android/CREDITOS.md](android/CREDITOS.md). La voz Supertonic 3 se descarga aparte y usa OpenRAIL, que restringe algunos usos: no es una licencia open source en sentido estricto.
