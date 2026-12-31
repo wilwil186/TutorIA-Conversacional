@@ -7,8 +7,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **TutorIA Conversacional** is a Duolingo-style **English** tutor for Spanish-speaking students. A **Flutter desktop** app (Linux + web from one codebase; the Flutter Android target was dropped) talks to a **FastAPI** backend that calls a **pluggable LLM provider**: local open-source via **Ollama** (default, free) or the user's own **Claude**/**OpenAI** account. The student picks a CEFR level (A1–C2) and a practice scenario, chats in English, and gets per-message corrections plus a grammar tip. A second section generates grammar capsules (explanation, examples, exercises) by topic.
 
 > History: the repo began as a local-model **Spanish** tutor (Sentence-Transformers + BETO + Mistral), and was fully rewritten (v2) to the Flutter + Claude architecture described here. If you find references to BETO, Mistral, `models/`, or a static `index.html` **inside `app/` or `backend/`**, they are stale — that stack was removed (current Ollama use lives only in the provider layer below). `docs/desafios.md` still describes that old stack; don't rely on it.
->
-> `curso-ingles/` at the repo root is unrelated to that old stack: it's static study content (course markdown/PDF, a Listening Lab HTML page, audio files) merged in from the separate `inglesmart` repo (now archived). It's intentional, not legacy — don't remove or "clean it up" as dead code.
 
 There are **two independent products** here: the Flutter + FastAPI desktop app (`app/`, `backend/`) and a **fully on-device Android app** in `android/` (native Kotlin/Compose, English or Spanish practice by voice). They share no code or contract. See "Android app" below.
 

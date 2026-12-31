@@ -127,19 +127,9 @@ TutorIA-Conversacional/
 │       ├── routers/     # /api/chat, /api/scenarios, /health
 │       └── schemas/     # modelos Pydantic (TutorTurn, Correction, LLMConfig)
 ├── app/                # app de escritorio Flutter (lib/ = código; linux/, web/)
-├── curso-ingles/       # material de estudio estático (ver sección de abajo)
 ├── Makefile            # comandos (ver `make help`)
 └── docker-compose.yml  # backend en contenedor (opcional)
 ```
-
-## 📚 Curso de inglés (material de estudio)
-
-`curso-ingles/` reúne el material estático que antes vivía en el repo separado
-[`inglesmart`](https://github.com/wilwil186/inglesmart) (archivado): el curso en markdown
-(unidades 1–16), su versión en PDF, un *Listening Lab* en HTML con reproductor de audio, y los
-403 audios de las unidades. Es contenido de estudio independiente de la app (no requiere backend
-ni Flutter); se puede abrir `curso-ingles/English_Listening_Lab_Units_1-16.html` directo en el
-navegador.
 
 ## 🛠️ Comandos útiles
 ```bash
