@@ -146,7 +146,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
           const Text(
-            'Normalmente http://localhost:8000 (el backend en esta misma máquina).',
+            'Normalmente ${Config.defaultUrl} (el backend en esta misma máquina).',
             style: TextStyle(fontSize: 13, color: Colors.black54),
           ),
           const SizedBox(height: 8),
@@ -155,7 +155,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             keyboardType: TextInputType.url,
             decoration: const InputDecoration(
               border: OutlineInputBorder(),
-              hintText: 'http://localhost:8000',
+              hintText: Config.defaultUrl,
             ),
           ),
           const Divider(height: 36),

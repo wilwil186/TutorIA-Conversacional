@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=TutorIA
+GenericName=Tutor de inglés
+Comment=Conversa en inglés y recibe correcciones en español
+Exec=tutoria
+Icon=tutoria
+Categories=Education;Languages;
+Keywords=inglés;idiomas;gramática;
+StartupWMClass=com.example.tutoria
+Actions=navegador;
+
+[Desktop Action navegador]
+Name=Abrir en el navegador
+Exec=tutoria --web

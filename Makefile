@@ -1,5 +1,5 @@
 .PHONY: help install setup build run stop clean dev-backend \
-        app-init dev-app app-linux app-web
+        app-init dev-app app-linux app-web deb
 
 # Default target
 help:
@@ -16,6 +16,7 @@ help:
 	@echo "  dev-app      - flutter run -d linux"
 	@echo "  app-linux    - Compila la app de escritorio Linux"
 	@echo "  app-web      - Compila la versión web"
+	@echo "  deb          - Crea el instalador dist/tutoria_*_amd64.deb"
 	@echo ""
 
 # ---- Backend ----------------------------------------------------------------
@@ -65,3 +66,6 @@ app-linux:
 app-web:
 	cd app && flutter build web --release
 	@echo "Web: app/build/web/"
+
+deb:
+	empaquetado/deb.sh

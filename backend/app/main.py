@@ -7,6 +7,8 @@ load_dotenv()  # must run before importing modules that read env at import time
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.routers import chat, grammar
 
@@ -16,28 +18,35 @@ app = FastAPI(
     version="2.0.0",
 )
 
-# Dev: open CORS so the Flutter app (desktop/web/device) can reach the API.
-# In production, restrict allow_origins to known origins.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+WEB_DIR = os.getenv("TUTORIA_WEB_DIR")
+
+if WEB_DIR:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+else:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 app.include_router(chat.router, prefix="/api", tags=["chat"])
 app.include_router(grammar.router, prefix="/api", tags=["grammar"])
 
 
-@app.get("/")
-async def root():
-    return {"message": "TutorIA Conversacional API is running"}
-
-
 @app.get("/health")
 async def health_check():
     return {"status": "healthy"}
+
+
+if WEB_DIR:
+    app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
+else:
+
+    @app.get("/")
+    async def root():
+        return {"message": "TutorIA Conversacional API is running"}
 
 
 if __name__ == "__main__":
