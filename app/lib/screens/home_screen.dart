@@ -1,122 +1,128 @@
 import 'package:flutter/material.dart';
 
-import 'grammar_topics_screen.dart';
-import 'scenarios_screen.dart';
-import 'settings_screen.dart';
+import '../api.dart';
+import '../models.dart';
+import '../widgets/shell.dart';
+import 'chat_screen.dart';
 
-/// Home hub: choose between conversation practice and grammar capsules.
-class HomeScreen extends StatelessWidget {
+/// Start page: talk about your own topic or pick a scenario.
+class HomeScreen extends StatefulWidget {
   final String level;
   const HomeScreen({super.key, required this.level});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('TutorIA · $level'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const SettingsScreen()),
-            ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              const SizedBox(height: 8),
-              Text('¿Qué quieres practicar hoy?',
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 20),
-              Expanded(
-                child: _BigCard(
-                  icon: Icons.forum_rounded,
-                  color: const Color(0xFF58CC02),
-                  title: 'Conversar',
-                  subtitle:
-                      'Habla con el tutor en escenarios reales. Te corrige y te da consejos.',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                        builder: (_) => ScenariosScreen(level: level)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: _BigCard(
-                  icon: Icons.menu_book_rounded,
-                  color: const Color(0xFF1CB0F6),
-                  title: 'Gramática',
-                  subtitle:
-                      'Cápsulas con explicación, ejemplos y ejercicios para practicar.',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                        builder: (_) => GrammarTopicsScreen(level: level)),
-                  ),
-                ),
-              ),
-            ],
-          ),
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final _api = TutorApi();
+  late Future<List<Scenario>> _future = _api.getScenarios();
+
+  void _start(Scenario scenario) => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ChatScreen(level: widget.level, scenario: scenario),
         ),
+      );
+
+  Future<void> _ownTopic() async {
+    final topic = await showDialog<String>(
+        context: context, builder: (_) => const _TopicDialog());
+    if (topic == null || topic.isEmpty) return;
+    _start(Scenario(
+      id: 'custom',
+      icon: '💡',
+      title: topic,
+      description: '',
+      expectedTopic: topic,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Shell(
+      title: 'Nueva conversación · ${widget.level} 💬',
+      child: FutureBuilder<List<Scenario>>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) {
+            return LoadError(
+              error: snap.error!,
+              onRetry: () => setState(() => _future = _api.getScenarios()),
+            );
+          }
+          return PageColumn(children: [
+            const Text('Habla de lo que tú quieras:'),
+            const SizedBox(height: 16),
+            ButtonGrid(children: [
+              GridButton(
+                leading: const Text('💡', style: TextStyle(fontSize: 28)),
+                text: 'Elegir mi tema',
+                onTap: _ownTopic,
+              ),
+            ]),
+            const SizedBox(height: 24),
+            const Text('O practica una situación:'),
+            const SizedBox(height: 16),
+            ButtonGrid(children: [
+              for (final s in snap.data!)
+                GridButton(
+                  leading: Text(s.icon, style: const TextStyle(fontSize: 28)),
+                  text: s.title,
+                  tooltip: s.description,
+                  onTap: () => _start(s),
+                ),
+            ]),
+          ]);
+        },
       ),
     );
   }
 }
 
-class _BigCard extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
+class _TopicDialog extends StatefulWidget {
+  const _TopicDialog();
 
-  const _BigCard({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
+  @override
+  State<_TopicDialog> createState() => _TopicDialogState();
+}
+
+class _TopicDialogState extends State<_TopicDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _confirm() => Navigator.of(context).pop(_controller.text.trim());
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: color,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Row(
-            children: [
-              Icon(icon, color: Colors.white, size: 56),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 6),
-                    Text(subtitle,
-                        style: const TextStyle(
-                            color: Colors.white, fontSize: 14)),
-                  ],
-                ),
-              ),
-            ],
-          ),
+    return AlertDialog(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      title: const Text('¿De qué quieres hablar?',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
+      content: SizedBox(
+        width: 360,
+        child: TextField(
+          controller: _controller,
+          autofocus: true,
+          maxLength: 80,
+          onSubmitted: (_) => _confirm(),
+          decoration: const InputDecoration(hintText: 'Ej. my favorite football team'),
         ),
       ),
+      actions: [
+        OutlinedButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar')),
+        FilledButton(onPressed: _confirm, child: const Text('Empezar')),
+      ],
     );
   }
 }

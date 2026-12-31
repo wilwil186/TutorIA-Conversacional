@@ -15,8 +15,11 @@ from app.schemas.grammar import (
     GrammarLessonRequest,
     GrammarTopic,
 )
+from app.schemas.speech import SpeechRequest, Transcription
 
 __all__ = [
+    "SpeechRequest",
+    "Transcription",
     "CEFRLevel",
     "ChatMessage",
     "ChatRequest",

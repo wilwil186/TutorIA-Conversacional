@@ -2,12 +2,14 @@
 
 class Scenario {
   final String id;
+  final String icon;
   final String title;
   final String description;
   final String expectedTopic;
 
   const Scenario({
     required this.id,
+    required this.icon,
     required this.title,
     required this.description,
     required this.expectedTopic,
@@ -15,6 +17,7 @@ class Scenario {
 
   factory Scenario.fromJson(Map<String, dynamic> json) => Scenario(
         id: json['id'] as String,
+        icon: json['icon'] as String? ?? '💬',
         title: json['title'] as String,
         description: json['description'] as String,
         expectedTopic: json['expected_topic'] as String,
@@ -157,24 +160,27 @@ class GrammarLesson {
 }
 
 /// AI provider options the user can choose in Settings.
-enum Provider { ollama, anthropic, openai }
+enum Provider { qwen, ollama, anthropic, openai }
 
 extension ProviderInfo on Provider {
   String get id => switch (this) {
+        Provider.qwen => 'qwen',
         Provider.ollama => 'ollama',
         Provider.anthropic => 'anthropic',
         Provider.openai => 'openai',
       };
 
   String get label => switch (this) {
-        Provider.ollama => 'Open source (gratis)',
+        Provider.qwen => 'Qwen en línea (gratis, sin clave)',
+        Provider.ollama => 'En este equipo (Ollama)',
         Provider.anthropic => 'Claude (tu cuenta)',
         Provider.openai => 'OpenAI (tu cuenta)',
       };
 
-  bool get needsApiKey => this != Provider.ollama;
+  bool get needsApiKey => this == Provider.anthropic || this == Provider.openai;
 
   static Provider fromId(String? id) => switch (id) {
+        'qwen' => Provider.qwen,
         'anthropic' => Provider.anthropic,
         'openai' => Provider.openai,
         _ => Provider.ollama,

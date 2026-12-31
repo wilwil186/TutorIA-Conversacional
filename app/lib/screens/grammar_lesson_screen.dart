@@ -4,6 +4,7 @@ import '../api.dart';
 import '../models.dart';
 import '../storage.dart';
 import '../tts.dart';
+import '../widgets/shell.dart';
 
 /// Loads and shows one grammar capsule: explanation + examples + exercises.
 class GrammarLessonScreen extends StatefulWidget {
@@ -41,9 +42,9 @@ class _GrammarLessonScreenState extends State<GrammarLessonScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.topic.titleEs)),
-      body: FutureBuilder<GrammarLesson>(
+    return Shell(
+      title: widget.topic.titleEs,
+      child: FutureBuilder<GrammarLesson>(
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
@@ -59,23 +60,7 @@ class _GrammarLessonScreenState extends State<GrammarLessonScreen> {
             );
           }
           if (snap.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.cloud_off, size: 48),
-                    const SizedBox(height: 12),
-                    Text('${snap.error}'.replaceFirst('Exception: ', ''),
-                        textAlign: TextAlign.center),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                        onPressed: _reload, child: const Text('Reintentar')),
-                  ],
-                ),
-              ),
-            );
+            return LoadError(error: snap.error!, onRetry: _reload);
           }
           return _LessonView(lesson: snap.data!);
         },
@@ -120,8 +105,7 @@ class _LessonViewState extends State<_LessonView> {
   @override
   Widget build(BuildContext context) {
     final l = widget.lesson;
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return PageColumn(
       children: [
         Text(l.title,
             style: Theme.of(context).textTheme.titleLarge),

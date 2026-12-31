@@ -44,5 +44,17 @@ def build_system(request: ChatRequest) -> str:
     return SYSTEM_BASE + ctx
 
 
+def build_short_system(request: ChatRequest) -> str:
+    """Same task as SYSTEM_BASE, for providers with a small prompt limit."""
+    return (
+        f"English partner for a Spanish speaker, level {request.level}. "
+        f"Role-play: {(request.scenario or 'casual conversation')[:80]}. "
+        "reply: short, natural, ends with ONE question. "
+        "corrections: only real mistakes in the last message, minimal fragments, "
+        "explanation in Spanish. grammar_tip: Spanish, null if no mistakes. "
+        "suggestions: 2 English answers to your question."
+    )
+
+
 def message_dicts(request: ChatRequest) -> list[dict]:
     return [{"role": m.role, "content": m.content} for m in request.messages]

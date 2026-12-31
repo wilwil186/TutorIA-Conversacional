@@ -37,6 +37,12 @@ El proyecto **Conversationally** fue desarrollado como parte del capstone de la 
 - **AWS** - Plataforma cloud original (Lambda, S3, API Gateway)
 - **Hugging Face** - Modelos y datasets pre-entrenados
 
+#### Diseño de la interfaz
+- **[SmallTalk](https://github.com/siranshen/small-talk)** - Copyright 2023 Siran Shen, licencia Apache-2.0. La app de `app/` adapta a Flutter su diseño: barra lateral, cuadrícula de situaciones, burbujas, caja de mensaje con micrófono, colores y pantalla de repaso.
+
+#### Voz de la app web
+- **sherpa-onnx** - Apache-2.0. Ejecuta Supertonic 3 (OpenRAIL) y Whisper base (MIT); detalles en [android/CREDITOS.md](../android/CREDITOS.md).
+
 #### Datasets
 - **COWS-L2H** - Dataset para corrección gramatical en español
 - **Various conversational datasets** para entrenamiento

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
@@ -7,6 +8,12 @@ import 'models.dart';
 /// Model and API key are stored per-provider so switching back and forth
 /// doesn't lose what you typed.
 class Storage {
+  /// The first one is the default. The web version only offers providers that
+  /// need no API key.
+  static const availableProviders = kIsWeb
+      ? [Provider.qwen, Provider.ollama]
+      : [Provider.ollama, Provider.qwen, Provider.anthropic, Provider.openai];
+
   static const _levelKey = 'cefr_level';
   static const _providerKey = 'llm_provider';
 
@@ -22,7 +29,11 @@ class Storage {
 
   static Future<Provider> getProvider() async {
     final prefs = await SharedPreferences.getInstance();
-    return ProviderInfo.fromId(prefs.getString(_providerKey));
+    final saved = ProviderInfo.fromId(prefs.getString(_providerKey));
+    if (!prefs.containsKey(_providerKey) || !availableProviders.contains(saved)) {
+      return availableProviders.first;
+    }
+    return saved;
   }
 
   static Future<void> setProvider(Provider p) async {

@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../mic.dart';
 import '../models.dart';
 import '../storage.dart';
+import '../theme.dart';
 import '../tts.dart';
 import '../widgets/feedback_card.dart';
+import '../widgets/shell.dart';
 
 class ChatScreen extends StatefulWidget {
   final String level;
@@ -22,6 +27,12 @@ class _ChatScreenState extends State<ChatScreen> {
   final List<ChatMessage> _messages = [];
   List<String> _suggestions = [];
   bool _sending = false;
+  bool _recording = false;
+  bool _transcribing = false;
+  bool _showText = true;
+  Timer? _limit;
+
+  bool get _busy => _sending || _transcribing;
 
   @override
   void initState() {
@@ -31,6 +42,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _limit?.cancel();
+    Mic.cancel();
     Tts.stop();
     _controller.dispose();
     _scroll.dispose();
@@ -68,7 +81,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _send([String? preset]) async {
     final text = (preset ?? _controller.text).trim();
-    if (text.isEmpty || _sending) return;
+    if (text.isEmpty || _busy) return;
+    Tts.stop();
     _controller.clear();
     setState(() {
       _messages.add(ChatMessage(sender: Sender.user, text: text));
@@ -125,28 +139,100 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
+  Future<void> _mic() async {
+    if (Tts.speaking.value) return Tts.stop();
+    if (_recording) return _finishRecording();
+    try {
+      await Tts.stop();
+      await Mic.start();
+    } catch (_) {
+      if (mounted) _showError('No se pudo usar el micrófono. Revisa el permiso del navegador.');
+      return;
+    }
+    if (!mounted) return Mic.cancel();
+    setState(() => _recording = true);
+    // The backend takes up to 30 seconds of audio.
+    _limit = Timer(const Duration(seconds: 28), _finishRecording);
+  }
+
+  Future<void> _finishRecording() async {
+    _limit?.cancel();
+    setState(() {
+      _recording = false;
+      _transcribing = true;
+    });
+    try {
+      final text = await _api.transcribe(await Mic.stop());
+      if (!mounted) return;
+      setState(() => _transcribing = false);
+      if (RegExp('[A-Za-z]').hasMatch(text)) {
+        await _send(text);
+      } else {
+        _showError('No te escuché bien. Inténtalo otra vez.');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _transcribing = false);
+      _showError(e);
+    }
+  }
+
+  void _review() => showDialog<void>(
+        context: context,
+        builder: (_) => _ReviewDialog(
+          messages: _messages.where((m) => m.sender == Sender.user).toList(),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.scenario.title)),
-      body: Column(
+    return Shell(
+      title: '${widget.scenario.title} ${widget.scenario.icon}',
+      child: Column(
         children: [
           Expanded(
-            child: ListView.builder(
+            child: ListView(
               controller: _scroll,
-              padding: const EdgeInsets.all(16),
-              itemCount: _messages.length,
-              itemBuilder: (context, i) => _MessageItem(message: _messages[i]),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: contentWidth),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final m in _messages)
+                            _MessageItem(message: m, showText: _showText),
+                          if (_sending) const _Bubble(isTutor: true, child: _Dots()),
+                          if (_transcribing)
+                            const _Bubble(isTutor: false, child: _Dots()),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          if (_sending) const LinearProgressIndicator(minHeight: 2),
-          if (_suggestions.isNotEmpty && !_sending)
-            _Suggestions(suggestions: _suggestions, onPick: (s) {
-              _controller.text = s;
-              _controller.selection =
-                  TextSelection.collapsed(offset: s.length);
-            }),
-          _Composer(controller: _controller, enabled: !_sending, onSend: _send),
+          if (_suggestions.isNotEmpty && !_busy && !_recording)
+            _Suggestions(
+              suggestions: _suggestions,
+              onPick: (s) {
+                _controller.text = s;
+                _controller.selection = TextSelection.collapsed(offset: s.length);
+              },
+            ),
+          _Composer(
+            controller: _controller,
+            busy: _busy,
+            recording: _recording,
+            showText: _showText,
+            onSend: _send,
+            onMic: _mic,
+            onToggleText: () => setState(() => _showText = !_showText),
+            onReview: _review,
+          ),
         ],
       ),
     );
@@ -160,82 +246,107 @@ class _Suggestions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 6,
         children: [
-          const Text('💬 Ideas para responder (toca una):',
-              style: TextStyle(fontSize: 12, color: Colors.black54)),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final s in suggestions)
-                ActionChip(
-                  label: Text(s),
-                  onPressed: () => onPick(s),
-                ),
-            ],
-          ),
+          for (final s in suggestions)
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 36),
+                shape: const StadiumBorder(),
+              ),
+              onPressed: () => onPick(s),
+              child: Text(s),
+            ),
         ],
       ),
     );
   }
 }
 
-class _MessageItem extends StatelessWidget {
-  final ChatMessage message;
-  const _MessageItem({required this.message});
+class _Bubble extends StatelessWidget {
+  final bool isTutor;
+  final Widget child;
+  const _Bubble({required this.isTutor, required this.child});
 
   @override
   Widget build(BuildContext context) {
-    final isUser = message.sender == Sender.user;
-    final scheme = Theme.of(context).colorScheme;
+    const round = Radius.circular(8);
+    return Align(
+      alignment: isTutor ? Alignment.centerLeft : Alignment.centerRight,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        constraints: const BoxConstraints(maxWidth: contentWidth * 0.75),
+        decoration: BoxDecoration(
+          color: isTutor ? accent : softGray,
+          borderRadius: BorderRadius.only(
+            topLeft: isTutor ? Radius.zero : round,
+            topRight: isTutor ? round : Radius.zero,
+            bottomLeft: round,
+            bottomRight: round,
+          ),
+        ),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(
+              color: isTutor ? Colors.white : ink, fontSize: 16, height: 1.4),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class _Dots extends StatelessWidget {
+  const _Dots();
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: 18,
+        child: CircularProgressIndicator(
+            strokeWidth: 2, color: DefaultTextStyle.of(context).style.color),
+      );
+}
+
+class _MessageItem extends StatelessWidget {
+  final ChatMessage message;
+  final bool showText;
+  const _MessageItem({required this.message, required this.showText});
+
+  @override
+  Widget build(BuildContext context) {
+    final isTutor = message.sender == Sender.tutor;
     final hasFeedback =
         message.corrections.isNotEmpty || (message.grammarTip?.isNotEmpty ?? false);
 
     return Column(
-      crossAxisAlignment:
-          isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          mainAxisAlignment:
-              isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            if (!isUser && Tts.supported)
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                iconSize: 20,
-                icon: const Icon(Icons.volume_up_rounded),
-                tooltip: 'Escuchar',
-                onPressed: () => Tts.speak(message.text),
-              ),
-            Flexible(
-              child: Container(
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                constraints: BoxConstraints(
-                    maxWidth: MediaQuery.of(context).size.width * 0.74),
-                decoration: BoxDecoration(
-                  color:
-                      isUser ? scheme.primary : scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Text(
-                  message.text,
-                  style: TextStyle(
-                    color: isUser ? Colors.white : Colors.black87,
-                    fontSize: 16,
+        _Bubble(
+          isTutor: isTutor,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isTutor && Tts.supported)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: InkWell(
+                    onTap: () => Tts.speak(message.text),
+                    child: const Tooltip(
+                      message: 'Escuchar',
+                      child: Icon(Icons.play_circle_outline, color: Colors.white),
+                    ),
                   ),
                 ),
+              Flexible(
+                child: Text(isTutor && !showText ? '• • • • • • • •' : message.text),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         if (hasFeedback)
           FeedbackCard(
@@ -249,55 +360,182 @@ class _MessageItem extends StatelessWidget {
 
 class _Composer extends StatelessWidget {
   final TextEditingController controller;
-  final bool enabled;
+  final bool busy;
+  final bool recording;
+  final bool showText;
   final void Function([String?]) onSend;
+  final VoidCallback onMic;
+  final VoidCallback onToggleText;
+  final VoidCallback onReview;
   const _Composer({
     required this.controller,
-    required this.enabled,
+    required this.busy,
+    required this.recording,
+    required this.showText,
     required this.onSend,
+    required this.onMic,
+    required this.onToggleText,
+    required this.onReview,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+    return Center(
+      heightFactor: 1,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 650),
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 10, 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: lineSoft),
+          borderRadius: BorderRadius.circular(32),
+          boxShadow: softShadow,
+        ),
         child: Row(
           children: [
             Expanded(
               child: TextField(
                 controller: controller,
-                enabled: enabled,
+                enabled: !busy && !recording,
                 minLines: 1,
                 maxLines: 4,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => onSend(),
                 decoration: InputDecoration(
-                  hintText: 'Type in English…',
-                  filled: true,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
-                  ),
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  hintText: recording
+                      ? 'Te escucho… toca ■ al terminar'
+                      : Mic.supported
+                          ? 'Habla o escribe en inglés…'
+                          : 'Escribe en inglés…',
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            FilledButton(
-              onPressed: enabled ? () => onSend() : null,
-              style: FilledButton.styleFrom(
-                shape: const CircleBorder(),
-                minimumSize: const Size(52, 52),
-                padding: EdgeInsets.zero,
+            ListenableBuilder(
+              listenable: Listenable.merge([controller, Tts.speaking]),
+              builder: (context, _) {
+                final canStop = recording || Tts.speaking.value;
+                if (!canStop &&
+                    (!Mic.supported || controller.text.trim().isNotEmpty)) {
+                  return _RoundButton(
+                    icon: Icons.arrow_upward,
+                    tooltip: 'Enviar',
+                    onTap: busy ? null : () => onSend(),
+                  );
+                }
+                return _RoundButton(
+                  icon: canStop ? Icons.stop : Icons.mic,
+                  tooltip: recording
+                      ? 'Terminar y enviar'
+                      : canStop
+                          ? 'Callar al tutor'
+                          : 'Hablar',
+                  color: recording ? const Color(0xFFDC2626) : accent,
+                  onTap: busy && !canStop ? null : onMic,
+                );
+              },
+            ),
+            const SizedBox(width: 8),
+            MenuAnchor(
+              alignmentOffset: const Offset(-150, 8),
+              menuChildren: [
+                MenuItemButton(
+                  leadingIcon: Icon(
+                      showText ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      size: 18),
+                  onPressed: onToggleText,
+                  child: Text(showText ? 'Ocultar texto del tutor' : 'Mostrar texto del tutor'),
+                ),
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.fact_check_outlined, size: 18),
+                  onPressed: onReview,
+                  child: const Text('Repasar mis errores'),
+                ),
+              ],
+              builder: (context, menu, _) => _RoundButton(
+                icon: Icons.add,
+                tooltip: 'Opciones',
+                onTap: () => menu.isOpen ? menu.close() : menu.open(),
               ),
-              child: const Icon(Icons.send),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _RoundButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final Color color;
+  final VoidCallback? onTap;
+  const _RoundButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.color = accent,
+  });
+
+  @override
+  Widget build(BuildContext context) => IconButton.filled(
+        icon: Icon(icon, size: 20),
+        tooltip: tooltip,
+        style: IconButton.styleFrom(
+          backgroundColor: color,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(38, 38),
+          padding: EdgeInsets.zero,
+        ),
+        onPressed: onTap,
+      );
+}
+
+/// Everything the tutor corrected in this conversation.
+class _ReviewDialog extends StatelessWidget {
+  final List<ChatMessage> messages;
+  const _ReviewDialog({required this.messages});
+
+  @override
+  Widget build(BuildContext context) {
+    final words = messages.fold(
+        0, (total, m) => total + m.text.trim().split(RegExp(r'\s+')).length);
+    final corrections = [for (final m in messages) ...m.corrections];
+    return AlertDialog(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      title: const Text('Tu repaso 📃',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
+      content: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Mensajes: ${messages.length}   ·   Palabras: $words'
+                  '   ·   Correcciones: ${corrections.length}'),
+              const SizedBox(height: 12),
+              if (corrections.isEmpty)
+                Text(messages.isEmpty
+                    ? 'Todavía no has dicho nada.'
+                    : '¡Muy bien! No hubo errores.')
+              else
+                FeedbackCard(corrections: corrections),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cerrar')),
+      ],
     );
   }
 }

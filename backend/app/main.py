@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.routers import chat, grammar
+from app.routers import chat, grammar, speech
 
 app = FastAPI(
     title="TutorIA Conversacional API",
@@ -33,6 +33,7 @@ else:
 
 app.include_router(chat.router, prefix="/api", tags=["chat"])
 app.include_router(grammar.router, prefix="/api", tags=["grammar"])
+app.include_router(speech.router, prefix="/api", tags=["speech"])
 
 
 @app.get("/health")

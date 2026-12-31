@@ -41,6 +41,7 @@ def generate_lesson(request: GrammarLessonRequest) -> GrammarLesson:
     if topic is None:
         raise HTTPException(status_code=404, detail="Tema de gramática desconocido.")
 
+    cfg = resolve_config(request)  # type: ignore[arg-type]
     system = (
         "You are an English grammar teacher for Spanish-speaking students. "
         f"Produce a short, clear grammar capsule about {topic.name_en}, "
@@ -56,6 +57,12 @@ def generate_lesson(request: GrammarLessonRequest) -> GrammarLesson:
         "word/phrase (e.g. prompt 'She ___ dinner last night.' -> answer 'ate').\n"
         "Make each exercise unambiguous so a single English answer is clearly correct."
     )
+    if cfg.provider == "qwen":  # its free tier only takes short prompts
+        system = (
+            "Eres profesor de inglés para hispanohablantes. Crea una cápsula de gramática, nivel "
+            f"{request.level}. title, explanation, hint y spanish van EN ESPAÑOL. english, prompt "
+            "y answer van en inglés. explanation: 3 frases claras. 3 examples. 4 exercises: prompt "
+            "es una frase en inglés con ___ en el hueco y answer solo lo que falta, sin ambigüedad."
+        )
     messages = [{"role": "user", "content": f"Create the grammar capsule about {topic.name_en}."}]
-    cfg = resolve_config(request)  # type: ignore[arg-type]
     return run_structured(cfg, system, messages, GrammarLesson)  # type: ignore[return-value]

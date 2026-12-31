@@ -19,8 +19,9 @@ class ChatMessage(BaseModel):
 
 
 # Which AI backend to use. "ollama" = local open-source (default, free);
+# "qwen" = Qwen online, free and without a key;
 # "anthropic"/"openai" = the user's own paid account.
-Provider = Literal["ollama", "anthropic", "openai"]
+Provider = Literal["ollama", "qwen", "anthropic", "openai"]
 
 
 class LLMConfig(BaseModel):
@@ -89,6 +90,7 @@ class TutorTurn(BaseModel):
 
 class Scenario(BaseModel):
     id: str
+    icon: str
     title: str
     description: str
     expected_topic: str

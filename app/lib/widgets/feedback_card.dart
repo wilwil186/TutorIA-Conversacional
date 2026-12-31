@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models.dart';
+import '../theme.dart';
 
 /// Feedback shown under a student message: correction cards + a grammar tip.
 class FeedbackCard extends StatelessWidget {
@@ -11,16 +12,13 @@ class FeedbackCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const amber = Color(0xFFFFF6E5);
-    const border = Color(0xFFFFCC66);
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(top: 2, bottom: 8, left: 8, right: 8),
+      margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: amber,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: border),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

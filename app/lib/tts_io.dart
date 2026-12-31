@@ -1,5 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
+final speaking = ValueNotifier(false);
+
 /// Linux text-to-speech via `spd-say` (speech-dispatcher), present on most
 /// desktops. Other native platforms fall through to no-op.
 bool supported() {

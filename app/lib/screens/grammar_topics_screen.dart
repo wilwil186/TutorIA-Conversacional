@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../models.dart';
+import '../theme.dart';
+import '../widgets/shell.dart';
 import 'grammar_lesson_screen.dart';
 
 /// List of grammar capsules available for the student's level.
@@ -27,56 +29,27 @@ class _GrammarTopicsScreenState extends State<GrammarTopicsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Gramática')),
-      body: FutureBuilder<List<GrammarTopic>>(
+    return Shell(
+      title: 'Gramática · ${widget.level} 📘',
+      child: FutureBuilder<List<GrammarTopic>>(
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
           if (snap.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.cloud_off, size: 48),
-                    const SizedBox(height: 12),
-                    Text('${snap.error}'.replaceFirst('Exception: ', ''),
-                        textAlign: TextAlign.center),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                        onPressed: _reload, child: const Text('Reintentar')),
-                  ],
-                ),
-              ),
-            );
+            return LoadError(error: snap.error!, onRetry: _reload);
           }
-          final topics = snap.data ?? [];
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: topics.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
-            itemBuilder: (context, i) {
-              final t = topics[i];
-              return Card(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-                  leading: CircleAvatar(
-                    backgroundColor: const Color(0xFF1CB0F6),
-                    child: Text(t.cefr,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold)),
-                  ),
-                  title: Text(t.titleEs,
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                  trailing: const Icon(Icons.chevron_right),
+          return PageColumn(children: [
+            const Text('Elige un tema: explicación, ejemplos y ejercicios.'),
+            const SizedBox(height: 16),
+            ButtonGrid(children: [
+              for (final t in snap.data!)
+                GridButton(
+                  leading: Text(t.cefr,
+                      style: const TextStyle(
+                          color: accent, fontWeight: FontWeight.bold)),
+                  text: t.titleEs,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) =>
@@ -84,9 +57,8 @@ class _GrammarTopicsScreenState extends State<GrammarTopicsScreen> {
                     ),
                   ),
                 ),
-              );
-            },
-          );
+            ]),
+          ]);
         },
       ),
     );

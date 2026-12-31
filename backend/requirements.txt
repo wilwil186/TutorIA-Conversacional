@@ -8,3 +8,7 @@ loguru==0.7.2
 ollama==0.4.7
 anthropic==0.109.1
 openai==1.55.3
+httpx>=0.27,<1
+
+# Local voice and speech recognition (used only if the models are present)
+sherpa-onnx==2.0.4

@@ -4,15 +4,18 @@ import '../config.dart';
 import '../models.dart';
 import '../storage.dart';
 
+Future<void> showSettings(BuildContext context) => showDialog<void>(
+    context: context, builder: (_) => const _SettingsDialog());
+
 /// Settings: AI provider (+ key/model), backend URL, and level.
-class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+class _SettingsDialog extends StatefulWidget {
+  const _SettingsDialog();
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  State<_SettingsDialog> createState() => _SettingsDialogState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsDialogState extends State<_SettingsDialog> {
   late final _urlController = TextEditingController(text: Config.baseUrl);
   final _modelController = TextEditingController();
   final _keyController = TextEditingController();
@@ -51,7 +54,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // Persist what's typed for the current provider before switching.
     await _saveProviderFields();
     setState(() => _provider = p);
-    await Storage.setProvider(p);
     await _loadProviderFields();
     setState(() {});
   }
@@ -67,11 +69,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _saveProviderFields();
     if (_level != null) await Storage.setLevel(_level!);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Guardado.')));
+    Navigator.of(context).pop();
   }
 
   String get _modelHint => switch (_provider) {
+        Provider.qwen => 'vacío = Qwen3.8-27B',
         Provider.ollama => 'ej. qwen2.5:7b, llama3.1 (vacío = el del servidor)',
         Provider.anthropic => 'ej. claude-opus-4-8 (vacío = por defecto)',
         Provider.openai => 'ej. gpt-4o-mini (vacío = por defecto)',
@@ -79,13 +81,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-    return Scaffold(
-      appBar: AppBar(title: const Text('Ajustes')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+    return AlertDialog(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      title: const Text('Ajustes',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
+      content: SizedBox(
+        width: 380,
+        child: _loading
+            ? const Center(heightFactor: 3, child: CircularProgressIndicator())
+            : SingleChildScrollView(child: _fields()),
+      ),
+      actions: [
+        OutlinedButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar')),
+        FilledButton(
+            onPressed: _loading ? null : _save, child: const Text('Guardar')),
+      ],
+    );
+  }
+
+  Widget _fields() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('Motor de IA',
               style: TextStyle(fontWeight: FontWeight.bold)),
@@ -95,7 +113,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onChanged: (v) => v == null ? null : _onProviderChanged(v),
             child: Column(
               children: [
-                for (final p in Provider.values)
+                for (final p in Storage.availableProviders)
                   RadioListTile<Provider>(
                     value: p,
                     title: Text(p.label),
@@ -104,14 +122,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
-          if (_provider == Provider.ollama)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Text(
-                'Open source corre en esta máquina con Ollama (gratis). '
-                'Si prefieres, usa Claude u OpenAI con tu propia cuenta.',
-                style: TextStyle(fontSize: 13, color: Colors.black54),
-              ),
+          if (!_provider.needsApiKey)
+            Text(
+              _provider == Provider.qwen
+                  ? 'Usa internet y es gratis: unas 2 respuestas por minuto. '
+                      'Tus mensajes se procesan en OVHcloud (Europa).'
+                  : 'Funciona sin internet, pero responde más lento.',
+              style: const TextStyle(fontSize: 13, color: Colors.black54),
             ),
           const SizedBox(height: 8),
           TextField(
@@ -173,10 +190,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 28),
-          FilledButton(onPressed: _save, child: const Text('Guardar')),
         ],
-      ),
-    );
-  }
+      );
 }
