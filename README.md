@@ -4,22 +4,24 @@ Tutor de **inglés** estilo Duolingo para hispanohablantes. Conversas en inglés
 nivel del **Marco Común Europeo (A1–C2)** y la app te corrige y te da consejos de gramática
 en español.
 
-Es una **app de escritorio para Linux/Debian**. La IA puede ser:
+Es una **app para Linux/Debian** que se usa en el escritorio o en el navegador. La IA puede ser:
 
+- 🟢 **Qwen en línea (gratis)**, sin cuenta ni clave, con unas 2 respuestas por minuto. Es la opción inicial en el navegador.
 - 🟢 **Open source (gratis)** con **Ollama**, corriendo en tu propia máquina, o
-- 🔵 **Claude** u **OpenAI**, usando **tu propia cuenta y tu propia API key** (tú pagas el consumo).
+- 🔵 **Claude** u **OpenAI**, solo en el escritorio, usando **tu propia cuenta y tu propia API key** (tú pagas el consumo).
 
-La app nunca trae claves incrustadas: o usas Ollama (gratis) o pones tu key en la pantalla de Ajustes.
+La app nunca trae claves incrustadas.
 
-## 📱 App para Android (sin internet)
+## 📱 App para Android
 
-En [`android/`](android/) hay otra versión: un tutor **por voz** que corre **entero en el teléfono**, para practicar inglés o español.
+En [`android/`](android/) hay otra versión: un tutor **por voz** para practicar inglés o español. Necesita internet, pero no pide cuenta, clave ni descargas.
 
-1. Copia [`apk/TutorIA-0.1.0-arm64.apk`](apk/TutorIA-0.1.0-arm64.apk) al teléfono e instálalo. Android pedirá permitir apps de origen desconocido.
-2. Al abrirla, toca **Descargar tutor**: son 2,8 GB, una sola vez.
-3. Elige idioma, nivel y situación, y habla.
+1. Copia [`apk/TutorIA-0.2.0.apk`](apk/TutorIA-0.2.0.apk) al teléfono e instálalo. Android pedirá permitir apps de origen desconocido.
+2. Elige idioma, nivel y situación, y habla.
 
-Necesita Android 10 o superior, un teléfono arm64, 4 GB libres y, como objetivo, 8 GB de RAM. Detalles en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+Necesita Android 10 o superior. Usa Qwen en línea, gratis, con un límite de unas 2 respuestas por minuto. Lo que dices se procesa en OVHcloud (Europa) y en el servicio de voz del teléfono. Detalles en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+
+La versión anterior, [`TutorIA-0.1.0`](apk/TutorIA-0.1.0-arm64.apk), funciona sin internet después de descargar 2,8 GB, en teléfonos arm64 con unos 8 GB de RAM.
 
 El resto de esta guía es sobre la app de escritorio.
 
@@ -27,21 +29,23 @@ El resto de esta guía es sobre la app de escritorio.
 
 ## 💻 Instalar en Debian o abrir en el navegador
 
-1. Descarga `tutoria_1.0.0_amd64.deb` desde [Releases](https://github.com/wilwil186/TutorIA-Conversacional/releases/latest) e instálalo:
+1. Descarga `tutoria_1.1.0_amd64.deb` desde [Releases](https://github.com/wilwil186/TutorIA-Conversacional/releases/latest) e instálalo:
    ```bash
-   sudo apt install ./tutoria_1.0.0_amd64.deb
+   sudo apt install ./tutoria_1.1.0_amd64.deb
    ```
-2. Para usarlo gratis, instala [Ollama](https://ollama.com) y descarga el modelo (4,7 GB):
+2. Para usarlo sin internet, instala [Ollama](https://ollama.com) y descarga el modelo (4,7 GB):
    ```bash
    ollama pull qwen2.5:7b
    ```
-   También puedes poner tu clave de Claude u OpenAI en **Ajustes**.
+   Si prefieres Qwen en línea, no instales nada: elígelo en **Ajustes**. Ahí también puedes poner tu clave de Claude u OpenAI.
 3. Abre **TutorIA** desde el menú, o úsala en el navegador:
    ```bash
    tutoria --web
    ```
 
 Funciona en Debian 12 o superior y Ubuntu 22.04 o superior, de 64 bits. No hay que instalar Python ni Flutter. La versión del navegador corre en tu equipo, en `http://127.0.0.1:8765`; no es un sitio público. Sin tarjeta gráfica, cada respuesta con Ollama puede tardar un minuto o más.
+
+La voz neuronal y el micrófono de la versión web necesitan los modelos Supertonic 3 y Whisper base en `~/.local/share/tutoria/voz`. El paquete `.deb` todavía no los incluye.
 
 Para desinstalar: `sudo apt remove tutoria`. Las opciones avanzadas de `backend/.env.example` se pueden poner en `~/.config/tutoria/env`.
 
@@ -133,6 +137,7 @@ make dev-app        # flutter run -d linux
 
 | Motor | Coste | Dónde corre | Calidad de correcciones |
 |-------|-------|-------------|--------------------------|
+| Qwen en línea | Gratis, 2 respuestas por minuto | OVHcloud (Europa) | Buena |
 | Ollama (open source) | Gratis | Tu máquina | Buena con modelos 7B+; mejora con modelos más grandes |
 | Claude (tu cuenta) | Por uso | Nube de Anthropic | La más alta |
 | OpenAI (tu cuenta) | Por uso | Nube de OpenAI | Alta |

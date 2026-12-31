@@ -4,18 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-**TutorIA Conversacional** is a Duolingo-style **English** tutor for Spanish-speaking students. A **Flutter desktop** app (Linux + web from one codebase; the Flutter Android target was dropped) talks to a **FastAPI** backend that calls a **pluggable LLM provider**: local open-source via **Ollama** (default, free) or the user's own **Claude**/**OpenAI** account. The student picks a CEFR level (A1–C2) and a practice scenario, chats in English, and gets per-message corrections plus a grammar tip. A second section generates grammar capsules (explanation, examples, exercises) by topic.
+**TutorIA Conversacional** is a Duolingo-style **English** tutor for Spanish-speaking students. A **Flutter desktop** app (Linux + web from one codebase; the Flutter Android target was dropped) talks to a **FastAPI** backend that calls a **pluggable LLM provider**: local open-source via **Ollama** (desktop default), **Qwen online** without an API key (web default), or the user's own **Claude**/**OpenAI** account (desktop only). The student picks a CEFR level (A1–C2) and a practice scenario, chats in English, and gets per-message corrections plus a grammar tip. A second section generates grammar capsules (explanation, examples, exercises) by topic.
 
 > History: the repo began as a local-model **Spanish** tutor (Sentence-Transformers + BETO + Mistral), and was fully rewritten (v2) to the Flutter + Claude architecture described here. If you find references to BETO, Mistral, `models/`, or a static `index.html` **inside `app/` or `backend/`**, they are stale — that stack was removed (current Ollama use lives only in the provider layer below). `docs/desafios.md` still describes that old stack; don't rely on it.
 
-There are **two independent products** here: the Flutter + FastAPI desktop app (`app/`, `backend/`) and a **fully on-device Android app** in `android/` (native Kotlin/Compose, English or Spanish practice by voice). They share no code or contract. See "Android app" below.
+There are **two independent products** here: the Flutter + FastAPI desktop/web app (`app/`, `backend/`) and a **native Android app** in `android/` (Kotlin/Compose, English or Spanish practice by voice, calls the LLM directly, no backend). They share no code or contract. See "Android app" below.
 
 ## Architecture (desktop)
 
 The app is a thin client; the LLM runs behind the backend. Each chat turn or grammar lesson is **one LLM call** that returns a structured Pydantic object (`TutorTurn` / `GrammarLesson`), which the Flutter client consumes directly. The backend is stateless: the app sends the full history every time.
 
 ```
-Flutter app (app/) ──HTTP──> FastAPI (backend/) ──> provider: ollama | anthropic | openai
+Flutter app (app/) ──HTTP──> FastAPI (backend/) ──> provider: ollama | qwen | anthropic | openai
   level + scenario + history       /api/chat              structured output (TutorTurn)
   level + topic_id                 /api/grammar/lesson    structured output (GrammarLesson)
   + optional llm config (provider, model, api_key)
@@ -33,28 +33,32 @@ Flutter app (app/) ──HTTP──> FastAPI (backend/) ──> provider: ollama
   - `__init__.py`: `run_structured(cfg, system, messages, output_model)` is the single entry point and dispatches through `_PROVIDERS`. `generate_turn(request)` (chat) and `grammar.generate_lesson` build on it. `resolve_config` uses `request.llm`, else `DEFAULT_PROVIDER`.
   - Every provider file exposes the same `structured(cfg, system, messages, output_model)`, so **a new structured feature = a Pydantic model + a prompt + `run_structured`**, with no provider changes.
   - `ollama_provider.py` (default) uses `format=<json schema>` (Ollama ≥ 0.5); `anthropic_provider.py` uses `messages.parse(output_format=...)`; `openai_provider.py` uses `beta.chat.completions.parse(response_format=...)` and works with any OpenAI-compatible `base_url`.
+  - The Ollama model defaults to `llama3.1` (`OLLAMA_MODEL`), but the `.deb` entry point sets `qwen2.5:7b`.
+  - `qwen_provider.py` uses OVHcloud's anonymous tier: 2 requests/minute per IP and **1000 characters per prompt**. That's why it sends the schema as a one-line signature, drops old messages, waits out 429s, and has its own short prompts (`build_short_system` in `base.py`, and one in `grammar.py`). The opening turn comes from `scenarios.py`, without an LLM call. Any prompt change must keep it under the limit. Bigger models there (DeepSeek, Qwen 397B) allow anonymous users 1 request per year.
   - SDKs are imported **lazily** inside `structured()`. Errors are mapped to `HTTPException` with Spanish messages, which the app shows verbatim from `detail`.
   - `base.py`: the chat prompt (`SYSTEM_BASE`) + `build_system`/`message_dicts`.
+- Routes that call the LLM are plain `def`, not `async def`: the SDK calls block for up to minutes, and FastAPI runs `def` routes in a thread pool.
 - **The tutor speaks first:** with no user message in the history, `generate_turn` appends `_OPENING` to the prompt and sends a synthetic `(start)` user message. Otherwise the last message must be the user's (400 if not).
 - `schemas/` — `TutorTurn` and `GrammarLesson` are **both the API response and the schema sent to the model**, so each field needs a JSON-schema-expressible type and a clear `description` (the model reads them). New schemas must be re-exported from `schemas/__init__.py`.
-- `scenarios.py` — static scenario catalog. The app sends a scenario's `expected_topic` (not its `title` or `id`) as `scenario`.
+- `voice.py` + `routers/speech.py` — `POST /api/speech` (text → WAV, Supertonic 3) and `POST /api/transcribe` (16 kHz mono 16-bit PCM → text, Whisper base), both local through sherpa-onnx. Models are read from `TUTORIA_VOICE_DIR` (default `~/.local/share/tutoria/voz`, with `supertonic/` and `whisper/` inside); without them the endpoints return 503. The `.deb` doesn't bundle them.
+- `scenarios.py` — static scenario catalog plus the opening line for each one. The app sends a scenario's `expected_topic` (not its `title` or `id`) as `scenario`.
 
 ### App (`app/`, Flutter)
 - `lib/config.dart` — `Config.baseUrl`, persisted via `shared_preferences`; defaults to `http://localhost:8000`, editable in Settings.
 - `lib/models.dart` — mirrors the backend JSON (chat, scenario and grammar types) plus the `Provider` enum and `LlmConfig`.
 - `lib/api.dart` — HTTP client for all endpoints; LLM calls time out after 5 minutes because a 7B model on CPU can take over a minute.
-- `lib/screens/` — `level_screen` (onboarding, only when no level is saved) → `home_screen` → either `scenarios_screen` → `chat_screen`, or `grammar_topics_screen` → `grammar_lesson_screen`; plus `settings_screen` (provider + per-provider model/key, backend URL, level). `lib/widgets/feedback_card.dart` renders corrections (strikethrough → fix) and the tip.
-- `lib/tts.dart` — text-to-speech facade using a conditional import: `tts_io.dart` shells out to `spd-say` (speech-dispatcher, Linux only, silent no-op if missing), `tts_noop.dart` keeps the web build compiling. Never import `dart:io` outside `tts_io.dart`.
-- `lib/storage.dart` — persists level + provider config (model/key stored per-provider); `getLlmConfig()` builds the `llm` sent with each LLM request.
-- State is plain `setState`/`FutureBuilder` (no state-management package). Deps: `http`, `shared_preferences` only.
+- `lib/screens/` — `level_screen` (onboarding, only when no level is saved) → `home_screen` (scenario grid or own topic) → `chat_screen`, or `grammar_topics_screen` → `grammar_lesson_screen`; `settings_dialog` (provider, model/key, backend URL, level). Every page except onboarding is wrapped in `widgets/shell.dart` (sidebar + header). The look is adapted from SmallTalk (Apache-2.0, credited in `docs/creditos.md`).
+- `lib/tts.dart` and `lib/mic.dart` — facades with conditional imports. On desktop, `tts_io.dart` shells out to `spd-say` and there is no microphone; on the web, `tts_web.dart` plays `/api/speech` sentence by sentence (falling back to the browser's voice) and `mic_web.dart` records for `/api/transcribe`. Never import `dart:io` outside `tts_io.dart` or `package:web` outside the `*_web.dart` files.
+- `lib/storage.dart` — persists level + provider config (model/key stored per-provider); `getLlmConfig()` builds the `llm` sent with each LLM request. `availableProviders` sets which ones each platform offers; the first is the default.
+- State is plain `setState`/`FutureBuilder` (no state-management package). Deps: `http`, `shared_preferences`, `web` only.
 - Platforms: only `app/linux/` and `app/web/` exist (Android removed). They're committed so a fresh clone builds without regeneration; `make app-init` (runs `flutter create . --platforms=linux,web`) recreates them if needed. The hand-written source is `lib/` + `pubspec.yaml`.
 
 ## Commands
 
 ```bash
 # Backend
-make install        # venv + pip install (also upgrades anthropic)
-make setup          # backend/.env.example -> backend/.env  (then add ANTHROPIC_API_KEY)
+make install        # venv + pip install -r requirements.txt (versions are pinned)
+make setup          # backend/.env.example -> backend/.env  (works as is with Ollama; API keys are optional)
 make dev-backend    # uvicorn --reload on :8000
 
 # App (needs the Flutter SDK on PATH)
@@ -81,31 +85,35 @@ curl -X POST localhost:8000/api/chat -H 'Content-Type: application/json' \
 
 ## Debian package (`empaquetado/`)
 
-`empaquetado/deb.sh` bundles the Flutter Linux build, the Flutter web build and the backend frozen with PyInstaller into `/opt/tutoria`. `backend/escritorio.py` is the entry point behind `/usr/bin/tutoria`: it starts the API on `127.0.0.1:8765` and opens the desktop app, or the browser with `--web`. `TUTORIA_WEB_DIR` makes the backend serve the web build at `/` and turns CORS off. The clients get that URL at compile time through `--dart-define=TUTORIA_BACKEND`. GLib is capped at 2.72 in `app/linux/CMakeLists.txt` so the binary runs on Debian 12. Pushing a `v*` tag builds the package and publishes a GitHub Release (`.github/workflows/release.yml`); the tag must match `version` in `app/pubspec.yaml`.
+`empaquetado/deb.sh` bundles the Flutter Linux build, the Flutter web build and the backend frozen with PyInstaller into `/opt/tutoria`. `backend/escritorio.py` is the entry point behind `/usr/bin/tutoria`: it starts the API on `127.0.0.1:8765` and opens the desktop app, or the browser with `--web`. `TUTORIA_WEB_DIR` makes the backend serve the web build at `/` and turns CORS off. The clients get that URL at compile time through `--dart-define=TUTORIA_BACKEND`. GLib is capped at 2.72 in `app/linux/CMakeLists.txt` so the binary runs on Debian 12. Pushing a `v*` tag builds the package and publishes a GitHub Release (`.github/workflows/release.yml`); the tag must match `version` in `app/pubspec.yaml`. The release does **not** build the APK: it attaches whatever is committed in `apk/`, so rebuild and commit that file first. Release notes come from `empaquetado/notas.md`. The packaged backend reads its settings from `~/.config/tutoria/env`.
 
 ## Android app (`android/`)
 
-100% on-device: **no cloud service at runtime**; the only network use is the one-time model download from Hugging Face. Design in `docs/ARQUITECTURA.md`, stack choice and measurements in `docs/STACK_ON_DEVICE.md`, licence limits on reusing other repos in `docs/ANALISIS_REFERENCIAS.md`.
+Online since 0.2.0: **no accounts, API keys, model downloads or server of ours**. Design in `docs/ARQUITECTURA.md`. Version 0.1.0 ran fully on-device (Gemma, Whisper, Supertonic); its code is at commit `07895a1` and its study in `docs/STACK_ON_DEVICE.md`.
 
-- Pipeline: mic → Silero VAD → Whisper base → Gemma 4 E2B → Supertonic 3 (or the system voice). LLM through LiteRT-LM; everything else through sherpa-onnx (its AAR is fetched from GitHub releases by an ivy repo in `settings.gradle.kts`).
-- **Replying and correcting are separate LLM tasks** on one engine guarded by a mutex. `llm/Instrucciones.kt` holds the prompts, `llm/Analizador.kt` parses the `FIX/TYPE/WHY` lines and drops implausible corrections. Changing a prompt means keeping both in sync.
-- `ui/TutorViewModel.kt` is the state machine (`Fase`) that drives the turn; starting a new action cancels the previous one, which is how interrupting the tutor works.
-- Model URLs, sizes and SHA-256 are pinned in `modelos/Catalogo.kt`.
+- Pipeline: `stt/Oido` (Android `SpeechRecognizer`) → `llm/ClienteQwen` (Qwen on OVHcloud's anonymous tier) → `tts/Voz` (Android `TextToSpeech`, best installed or network voice).
+- The free tier allows 2 requests/minute per IP and **1000 characters per request**, so replying and correcting share one request. `llm/Instrucciones.kt` holds the prompts and `llm/Analizador.kt` parses the `REPLY/FIX/TYPE/WHY` lines and drops implausible corrections: change both together. `llm/Tutor.kt` drops old messages to fit; `InstruccionesTest` checks the prompt leaves room for the student.
+- `ui/TutorViewModel.kt` is the state machine (`Fase`) that drives the turn; starting a new action cancels the previous one, which is how interrupting the tutor works. A turn is stored before it is spoken.
+- Dependencies are wired by hand in `TutorApp.kt` (lazy singletons, no DI framework). It also deletes the models that 0.1.0 downloaded.
+- `memoria/` is a Room database (version 1, no exported schemas or migrations): changing an entity needs a version bump and a migration, or installed apps crash.
+- The `release` build type is signed with the local debug key, so an APK built on another machine can't update an installed one.
 - Kotlin code carries **no comments** (user rule); identifiers and UI are in Spanish.
 
 ```bash
-cd android                                    # needs local.properties with sdk.dir
-./gradlew assembleDebug                       # arm64 APK
+cd android                                    # needs JDK 21, SDK platform 37 and local.properties with sdk.dir
+./gradlew assembleDebug
 ./gradlew testDebugUnitTest --tests '*AnalizadorTest*'
-./gradlew connectedDebugAndroidTest -Pabis=x86_64   # end-to-end on an emulator; skipped unless the models are on the device
+./gradlew connectedDebugAndroidTest           # real online conversation; needs a device or emulator with internet
 ```
 
 ## Conventions
 - Project licence is **AGPL-3.0-or-later**. Only reuse third-party code that is compatible (MIT, BSD, Apache-2.0, GPL-3.0, AGPL-3.0), keep its notices, and list it in `android/CREDITOS.md` or the README. Unlicensed repos: ideas only.
+- `CONTRIBUTING.md` asks for signed-off commits (`git commit -s`), one change per commit, and before/after sample outputs in the PR when a prompt changes. Never commit models or copyrighted material such as textbook content.
+- `referencias/` (git-ignored) holds clones of third-party repos for study; it is not part of the project.
 - Logging is `loguru` in the backend.
 - Config via `os.getenv` + `backend/.env` (see `.env.example`); `python-dotenv` loads it.
 - When changing a contract, keep these in sync: `backend/app/schemas/`, `app/lib/models.dart`, and the prompt (`backend/app/providers/base.py` for chat, `backend/app/grammar.py` for lessons). Adding a provider = one file in `backend/app/providers/`, its `_PROVIDERS` entry, + a `Provider` enum entry in both `schemas/chat.py` and `app/lib/models.dart`.
 - All learner-facing English (the `reply`) stays at the requested CEFR level; feedback (explanations, tips) stays in Spanish.
 
 ## Not yet built (roadmap)
-Speech input/pronunciation (TTS output exists), a placement test (`/api/placement`), progress persistence/DB, public backend deployment, and streaming replies.
+Desktop only (the Android app already has voice input, persistence and streaming): speech input on Linux desktop (the web build has it), pronunciation feedback, a placement test (`/api/placement`), progress persistence/DB, public backend deployment, and streaming replies.

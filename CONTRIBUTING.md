@@ -17,13 +17,13 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 ./gradlew assembleDebug testDebugUnitTest
 ```
 
-El APK es solo para arm64. En un emulador x86_64 agrega `-Pabis=x86_64`. El diseño está en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+El diseño está en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
 **App de escritorio** (`app/` y `backend/`): sigue el [README](README.md) y revisa con `cd app && flutter analyze`.
 
 ## Reglas
 
-- La app Android funciona **100 % en el teléfono**. No se aceptan servicios en la nube, claves ni telemetría. Solo se permite descargar modelos.
+- La app Android funciona **sin cuentas, claves ni descargas**. Usa Qwen en línea y la voz del teléfono. No se acepta telemetría.
 - El código Kotlin va **sin comentarios**; los nombres y los textos de la interfaz, en español.
 - Un commit por cambio, con un mensaje claro.
 - Si cambias un prompt, muestra en el pull request frases de prueba con el resultado de antes y de después.
